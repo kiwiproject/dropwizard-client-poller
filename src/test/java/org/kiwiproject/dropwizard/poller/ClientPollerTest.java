@@ -7,7 +7,6 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.awaitility.Durations.FIVE_SECONDS;
-import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.AdditionalAnswers.answersWithDelay;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -390,7 +389,7 @@ class ClientPollerTest {
         @Nested
         class UpdateUri {
 
-            private ClientPoller poller;
+            private ClientPoller uriPoller;
             private PollerSyncInvokerWrapper wrappedInvoker;
 
             @BeforeEach
@@ -400,7 +399,7 @@ class ClientPollerTest {
                         .uri("https://localhost:10042")
                         .build();
 
-                poller = ClientPoller.builder()
+                uriPoller = ClientPoller.builder()
                         .consumer(consumer)
                         .supplier(() -> wrappedInvoker)
                         .executor(executor)
@@ -410,7 +409,7 @@ class ClientPollerTest {
 
             @Test
             void shouldUpdateUri_WhenGivenWrapper() {
-                var uri = poller.updateUri(wrappedInvoker);
+                var uri = uriPoller.updateUri(wrappedInvoker);
                 assertThat(uri)
                         .hasScheme("https")
                         .hasAuthority("localhost:10042")
@@ -419,7 +418,7 @@ class ClientPollerTest {
 
             @Test
             void shouldNotUpdateUri_WhenGivenArgument_ThatIsNotWrapper() {
-                var uri = poller.updateUri(invoker);
+                var uri = uriPoller.updateUri(invoker);
                 assertThat(uri).isNull();
             }
         }
@@ -578,10 +577,9 @@ class ClientPollerTest {
 
                 try {
                     Callable<Boolean> condition = () -> thePoller.statistics().totalCount() > 3;
-                    await().atMost(FIVE_SECONDS).until(condition);
-                } catch (Exception e) {
-                    System.out.println(thePoller.statistics().totalCount());
-                    fail(e.getMessage());
+                    assertThatCode(() -> await().atMost(FIVE_SECONDS).until(condition))
+                            .describedAs(() -> "total poll count: " + thePoller.statistics().totalCount())
+                            .doesNotThrowAnyException();
                 } finally {
                     softly.assertThat(thePoller.isPolling())
                             .describedAs("should still be polling right before stop is called")
@@ -959,9 +957,8 @@ class ClientPollerTest {
             thePoller.start(delayType);
 
             try {
-                await().atMost(FIVE_SECONDS).until(condition);
-            } catch (Exception e) {
-                fail();
+                assertThatCode(() -> await().atMost(FIVE_SECONDS).until(condition))
+                        .doesNotThrowAnyException();
             } finally {
                 thePoller.stop();
             }
